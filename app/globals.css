@@ -1,0 +1,234 @@
+/* Tema claro, inspirado no GeoGebra */
+:root {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --border: #d9d9d9;
+  --text: #1f1f1f;
+  --muted: #6b6b6b;
+  --accent: #6557d2;
+  --red: #d50000;
+  --green: #1b5e20;
+  --blue: #1a3fd6;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.app {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+/* ---------- painel lateral ---------- */
+.sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 24px 18px 30px;
+}
+
+.vars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vars label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.vars input {
+  width: 64px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid #bdbdbd;
+  border-radius: 4px;
+  outline: none;
+}
+
+.vars input:focus {
+  border: 2px solid var(--accent);
+  padding: 3px 5px;
+}
+
+.eqs {
+  margin-top: 22px;
+}
+
+.eqs h3 {
+  margin: 18px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.eqs h3:first-child {
+  margin-top: 0;
+  font-size: 17px;
+}
+
+.eq {
+  font-family: "Cambria Math", "Times New Roman", serif;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 20px;
+}
+
+.eq.red {
+  color: var(--red);
+}
+
+.eq.green {
+  color: var(--green);
+}
+
+.eq.blue {
+  color: var(--blue);
+}
+
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.frac span:first-child {
+  border-bottom: 1px solid currentColor;
+  padding: 0 3px;
+}
+
+.reset {
+  margin-top: 28px;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.reset:hover {
+  background: #f1effc;
+}
+
+/* ---------- visualizador ---------- */
+.viewer {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.viewer-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.viewer-help {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.viewer-help b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.viewer-help button {
+  font: inherit;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.point-panel {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.point-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.point-head button {
+  font: inherit;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.point-xyz {
+  display: flex;
+  gap: 16px;
+  font-family: "Cambria Math", "Times New Roman", serif;
+  font-size: 16px;
+  margin: 4px 0 2px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 800px) {
+  .app {
+    flex-direction: column-reverse;
+  }
+  .sidebar {
+    width: 100%;
+    height: 45vh;
+  }
+  .viewer {
+    height: 55vh;
+  }
+}
