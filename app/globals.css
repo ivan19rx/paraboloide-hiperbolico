@@ -119,6 +119,11 @@ body {
   padding-left: 20px;
 }
 
+.eq.symbolic {
+  font-style: italic;
+  margin-bottom: 8px;
+}
+
 .eq.red {
   color: var(--red);
 }

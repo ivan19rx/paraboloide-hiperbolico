@@ -140,6 +140,10 @@ export default function Home() {
 
         <div className="eqs">
           <h3>Paraboloide Hiperbólico</h3>
+          {/* forma geral, só com as letras: muda conforme a variável isolada (z, y ou x) */}
+          <div className="eq symbolic">
+            <Frac n={dep} d={form.p} /> = <Frac n={`${plus}²`} d={`${form.q}²`} /> − <Frac n={`${minus}²`} d={`${form.r}²`} />
+          </div>
           <div className="eq">
             <Frac n={dep} d={ps} /> = <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} />
           </div>
