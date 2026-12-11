@@ -22,16 +22,19 @@ const COLOR: Record<Axis, { hex: number; cls: string }> = {
   z: { hex: 0x1a3fd6, cls: "blue" },
 };
 
+type Param = "a" | "b" | "c";
+
 /**
- * Forma de cada eixo: dep/p = plus²/q² − minus²/r²
- *   Oz: z/c = y²/b² − x²/a²
- *   Oy: y/b = z²/c² − x²/a²
- *   Ox: x/a = z²/c² − y²/b²
+ * Forma de cada eixo: dep = plus²/q² − minus²/r²
+ *   Oz: z = y²/b² − x²/a²
+ *   Oy: y = z²/c² − x²/a²
+ *   Ox: x = z²/c² − y²/b²
+ * A variável isolada não tem coeficiente (seria redundante: pode ser absorvido por q e r).
  */
-const FORMS: Record<Axis, { dep: Axis; plus: Axis; minus: Axis; p: "a" | "b" | "c"; q: "a" | "b" | "c"; r: "a" | "b" | "c" }> = {
-  z: { dep: "z", plus: "y", minus: "x", p: "c", q: "b", r: "a" },
-  y: { dep: "y", plus: "z", minus: "x", p: "b", q: "c", r: "a" },
-  x: { dep: "x", plus: "z", minus: "y", p: "a", q: "c", r: "b" },
+const FORMS: Record<Axis, { dep: Axis; plus: Axis; minus: Axis; q: Param; r: Param }> = {
+  z: { dep: "z", plus: "y", minus: "x", q: "b", r: "a" },
+  y: { dep: "y", plus: "z", minus: "x", q: "c", r: "a" },
+  x: { dep: "x", plus: "z", minus: "y", q: "c", r: "b" },
 };
 
 /** Caixa de número: aceita digitação livre e só confirma valores válidos (diferentes de zero). */
@@ -72,12 +75,12 @@ export default function Home() {
 
   const form = FORMS[axis];
   const vals = { a, b, c };
-  const P = vals[form.p];
+  const P = 1; // variável isolada sem coeficiente
   const Q = vals[form.q];
   const R = vals[form.r];
 
   // Coordenadas locais: u = variável com sinal −, v = variável com sinal +, w = variável isolada.
-  // w/P = v²/Q² − u²/R²  (no eixo Oz: u = x, v = y, w = z)
+  // w = v²/Q² − u²/R²  (no eixo Oz: u = x, v = y, w = z)
   const f: Fn = useMemo(() => (u, v) => P * ((v * v) / (Q * Q) - (u * u) / (R * R)), [P, Q, R]);
 
   // Região retangular |u| ≤ R·k, |v| ≤ Q·k: as bordas são parábolas e |w| ≤ 5,
@@ -116,7 +119,6 @@ export default function Home() {
     setC(DEFAULTS.c);
   };
 
-  const ps = fmt(P, 2);
   const q2 = fmt(Q * Q, 2);
   const r2 = fmt(R * R, 2);
   const { dep, plus, minus } = form;
@@ -132,35 +134,36 @@ export default function Home() {
           ))}
         </div>
 
+        {/* só aparecem os parâmetros que estão na equação do eixo escolhido */}
         <div className="vars">
-          <label>a = <NumInput value={a} onChange={setA} /></label>
-          <label>b = <NumInput value={b} onChange={setB} /></label>
-          <label>c = <NumInput value={c} onChange={setC} /></label>
+          {(form.r === "a" || form.q === "a") && <label>a = <NumInput value={a} onChange={setA} /></label>}
+          {(form.r === "b" || form.q === "b") && <label>b = <NumInput value={b} onChange={setB} /></label>}
+          {(form.r === "c" || form.q === "c") && <label>c = <NumInput value={c} onChange={setC} /></label>}
         </div>
 
         <div className="eqs">
           <h3>Paraboloide Hiperbólico</h3>
           {/* forma geral, só com as letras: muda conforme a variável isolada (z, y ou x) */}
           <div className="eq symbolic">
-            <Frac n={dep} d={form.p} /> = <Frac n={`${plus}²`} d={`${form.q}²`} /> − <Frac n={`${minus}²`} d={`${form.r}²`} />
+            {dep} = <Frac n={`${plus}²`} d={`${form.q}²`} /> − <Frac n={`${minus}²`} d={`${form.r}²`} />
           </div>
           <div className="eq">
-            <Frac n={dep} d={ps} /> = <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} />
+            {dep} = <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} />
           </div>
 
           <h3>plano {minus} = {LX}</h3>
           <div className={`eq ${COLOR[minus].cls}`}>
-            <Frac n={dep} d={ps} /> = <Frac n={`${plus}²`} d={q2} />
+            {dep} = <Frac n={`${plus}²`} d={q2} />
           </div>
 
           <h3>plano {plus} = {LY}</h3>
           <div className={`eq ${COLOR[plus].cls}`}>
-            <Frac n={dep} d={ps} /> = − <Frac n={`${minus}²`} d={r2} />
+            {dep} = − <Frac n={`${minus}²`} d={r2} />
           </div>
 
           <h3>plano {dep} = {LZ}</h3>
           <div className={`eq ${COLOR[dep].cls}`}>
-            <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} /> = {fmt(LZ / P, 2)}
+            <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} /> = {LZ}
           </div>
         </div>
 
