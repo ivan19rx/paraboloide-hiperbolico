@@ -43,6 +43,29 @@ body {
   padding: 24px 18px 30px;
 }
 
+.axis-sel {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.axis-sel button {
+  flex: 1;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.axis-sel button.on {
+  color: #fff;
+  background: var(--accent);
+}
+
 .vars {
   display: flex;
   flex-direction: column;

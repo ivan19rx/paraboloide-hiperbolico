@@ -27,6 +27,31 @@ export interface ViewOptions {
   autoRotate: boolean;
 }
 
+/** Eixo do paraboloide: qual variável fica isolada na equação. */
+export type Axis = "x" | "y" | "z";
+
+/**
+ * A superfície é sempre calculada em coordenadas locais (u, v, w) com w = f(u, v)
+ * e depois girada para que w fique no eixo escolhido:
+ *   eixo Oz: (x, y, z) = (u, v, w)
+ *   eixo Oy: (x, y, z) = (−u, w, v)   (u entra ao quadrado, então o sinal não muda a superfície)
+ *   eixo Ox: (x, y, z) = (w, u, v)
+ * As três matrizes são rotações (determinante +1), então a iluminação não se inverte.
+ */
+export function axisMatrix(axis: Axis): THREE.Matrix4 {
+  const m = new THREE.Matrix4();
+  if (axis === "y") m.set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+  else if (axis === "x") m.set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+  return m;
+}
+
+/** Converte um ponto local (u, v, w) para coordenadas reais (x, y, z). */
+export function toWorld(axis: Axis, u: number, v: number, w: number): [number, number, number] {
+  if (axis === "y") return [-u, w, v];
+  if (axis === "x") return [w, u, v];
+  return [u, v, w];
+}
+
 export interface PointInfo {
   x: number;
   y: number;
@@ -53,6 +78,10 @@ interface Props {
   zScale: number;
   zClip: number;
   options: ViewOptions;
+  /** eixo do paraboloide (padrão: Oz) */
+  axis?: Axis;
+  /** cores das curvas de corte u = 0, v = 0 e w = nível */
+  cutColors?: { u: number; v: number; w: number };
 }
 
 interface Ctx {
@@ -60,6 +89,8 @@ interface Ctx {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
+  /** grupo girado conforme o eixo escolhido (tudo menos os eixos) */
+  content: THREE.Group;
   groups: {
     surface: THREE.Group;
     contours: THREE.Group;
@@ -225,6 +256,8 @@ export default function SurfaceViewer(props: Props) {
   const [info, setInfo] = useState<PointInfo | null>(null);
 
   const { f, grid, quadric, domain, zScale, zClip, options, cuts, viewBox } = props;
+  const axis: Axis = props.axis ?? "z";
+  const cutColors = props.cutColors ?? { u: 0xd50000, v: 0x1b5e20, w: 0x1a3fd6 };
 
   /** Atualiza marcador, plano tangente, normal e cortes no ponto (x, y). */
   const updateHover = (x: number, y: number): PointInfo | null => {
@@ -334,7 +367,11 @@ export default function SurfaceViewer(props: Props) {
       hoverCurves: new THREE.Group(),
       cuts: new THREE.Group(),
     };
-    Object.values(groups).forEach((g) => scene.add(g));
+    // os eixos ficam fixos; o resto entra no grupo que gira conforme o eixo escolhido
+    const content = new THREE.Group();
+    content.matrixAutoUpdate = false;
+    scene.add(content);
+    Object.entries(groups).forEach(([name, g]) => (name === "axes" ? scene.add(g) : content.add(g)));
 
     const marker = new THREE.Mesh(
       new THREE.SphereGeometry(1, 24, 16),
@@ -365,6 +402,7 @@ export default function SurfaceViewer(props: Props) {
       scene,
       camera,
       controls,
+      content,
       groups,
       mesh: null,
       marker,
@@ -438,7 +476,8 @@ export default function SurfaceViewer(props: Props) {
       raycaster.setFromCamera(pointerRef.current.ndc, camera);
       const hits = raycaster.intersectObject(ctx.mesh, false);
       if (hits.length) {
-        const { x, y } = hits[0].point;
+        // ponto de impacto convertido para as coordenadas locais (u, v) da superfície
+        const { x, y } = ctx.mesh.worldToLocal(hits[0].point.clone());
         const res = updateHoverRef.current(x, y);
         if (res) {
           hoverRef.current = { ...hoverRef.current, x, y, active: true };
@@ -753,9 +792,9 @@ export default function SurfaceViewer(props: Props) {
     const zlo = -zClip * zScale;
     const zhi = zClip * zScale;
     const N = 240;
-    const RED = 0xd50000;
-    const GREEN = 0x1b5e20;
-    const BLUE = 0x1a3fd6;
+    const RED = cutColors.u;
+    const GREEN = cutColors.v;
+    const BLUE = cutColors.w;
 
     // curva sobre a superfície; quebra onde |z| passa do limite ou sai do domínio de definição
     const curve = (pt: (s: number) => [number, number]) => {
@@ -807,7 +846,15 @@ export default function SurfaceViewer(props: Props) {
       if (l) ctx.groups.cuts.add(l);
       addPlane(quad([[xmin, ymin, zz], [xmax, ymin, zz], [xmax, ymax, zz], [xmin, ymax, zz]]), BLUE);
     }
-  }, [cuts?.x, cuts?.y, cuts?.z, cuts?.showPlanes, f, grid, domain, zScale, zClip]);
+  }, [cuts?.x, cuts?.y, cuts?.z, cuts?.showPlanes, f, grid, domain, zScale, zClip, cutColors.u, cutColors.v, cutColors.w]);
+
+  // ---------- gira a superfície para o eixo escolhido ----------
+  useEffect(() => {
+    const ctx = ctxRef.current;
+    if (!ctx) return;
+    ctx.content.matrix.copy(axisMatrix(axis));
+    ctx.content.matrixWorldNeedsUpdate = true;
+  }, [axis]);
 
   // ---------- plano de corte horizontal z = k ----------
   useEffect(() => {
@@ -876,9 +923,16 @@ export default function SurfaceViewer(props: Props) {
             {info.pinned && <button onClick={unpin}>soltar</button>}
           </div>
           <div className="point-xyz">
-            <span>x = <b>{fmt(info.x, 2)}</b></span>
-            <span>y = <b>{fmt(info.y, 2)}</b></span>
-            <span>z = <b>{fmt(info.z, 2)}</b></span>
+            {(() => {
+              const [wx, wy, wz] = toWorld(axis, info.x, info.y, info.z);
+              return (
+                <>
+                  <span>x = <b>{fmt(wx, 2)}</b></span>
+                  <span>y = <b>{fmt(wy, 2)}</b></span>
+                  <span>z = <b>{fmt(wz, 2)}</b></span>
+                </>
+              );
+            })()}
           </div>
           {!info.pinned && <div className="muted">Clique para fixar este ponto</div>}
         </div>

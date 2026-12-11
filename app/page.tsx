@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import SurfaceViewer, { type ViewOptions } from "@/components/SurfaceViewer";
+import SurfaceViewer, { type Axis, type ViewOptions } from "@/components/SurfaceViewer";
 import { buildGrid, fmt, type Domain, type Fn } from "@/lib/surface";
 
 const VIEW = 5; // caixa de visualização: x, y, z ∈ [−5, 5]
@@ -14,6 +14,25 @@ const LY = 0;
 const LZ = 1;
 
 const DEFAULTS = { a: 2, b: 3, c: 4 };
+
+// cor de cada eixo real; um plano de corte usa a cor do eixo perpendicular a ele
+const COLOR: Record<Axis, { hex: number; cls: string }> = {
+  x: { hex: 0xd50000, cls: "red" },
+  y: { hex: 0x1b5e20, cls: "green" },
+  z: { hex: 0x1a3fd6, cls: "blue" },
+};
+
+/**
+ * Forma de cada eixo: dep/p = plus²/q² − minus²/r²
+ *   Oz: z/c = y²/b² − x²/a²
+ *   Oy: y/b = z²/c² − x²/a²
+ *   Ox: x/a = z²/c² − y²/b²
+ */
+const FORMS: Record<Axis, { dep: Axis; plus: Axis; minus: Axis; p: "a" | "b" | "c"; q: "a" | "b" | "c"; r: "a" | "b" | "c" }> = {
+  z: { dep: "z", plus: "y", minus: "x", p: "c", q: "b", r: "a" },
+  y: { dep: "y", plus: "z", minus: "x", p: "b", q: "c", r: "a" },
+  x: { dep: "x", plus: "z", minus: "y", p: "a", q: "c", r: "b" },
+};
 
 /** Caixa de número: aceita digitação livre e só confirma valores válidos (diferentes de zero). */
 function NumInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -49,18 +68,26 @@ export default function Home() {
   const [a, setA] = useState(DEFAULTS.a);
   const [b, setB] = useState(DEFAULTS.b);
   const [c, setC] = useState(DEFAULTS.c);
+  const [axis, setAxis] = useState<Axis>("z");
 
-  // z/c = y²/b² − x²/a²
-  const f: Fn = useMemo(() => (x, y) => c * ((y * y) / (b * b) - (x * x) / (a * a)), [a, b, c]);
+  const form = FORMS[axis];
+  const vals = { a, b, c };
+  const P = vals[form.p];
+  const Q = vals[form.q];
+  const R = vals[form.r];
 
-  // Região retangular |x| ≤ a·k, |y| ≤ b·k: as bordas ficam retas (parábolas) e |z| ≤ 5,
+  // Coordenadas locais: u = variável com sinal −, v = variável com sinal +, w = variável isolada.
+  // w/P = v²/Q² − u²/R²  (no eixo Oz: u = x, v = y, w = z)
+  const f: Fn = useMemo(() => (u, v) => P * ((v * v) / (Q * Q) - (u * u) / (R * R)), [P, Q, R]);
+
+  // Região retangular |u| ≤ R·k, |v| ≤ Q·k: as bordas são parábolas e |w| ≤ 5,
   // dando a forma clássica de "sela" sem recortes.
   const domain: Domain = useMemo(() => {
-    const k = Math.sqrt((VIEW * 0.999) / Math.abs(c));
-    const xr = Math.min(VIEW, Math.abs(a) * k);
-    const yr = Math.min(VIEW, Math.abs(b) * k);
+    const k = Math.sqrt((VIEW * 0.999) / Math.abs(P));
+    const xr = Math.min(VIEW, Math.abs(R) * k);
+    const yr = Math.min(VIEW, Math.abs(Q) * k);
     return { xmin: -xr, xmax: xr, ymin: -yr, ymax: yr };
-  }, [a, b, c]);
+  }, [P, Q, R]);
 
   const grid = useMemo(() => buildGrid(f, domain, RESOLUTION, 1e6), [f, domain]);
 
@@ -89,13 +116,22 @@ export default function Home() {
     setC(DEFAULTS.c);
   };
 
-  const a2 = fmt(a * a, 2);
-  const b2 = fmt(b * b, 2);
-  const cs = fmt(c, 2);
+  const ps = fmt(P, 2);
+  const q2 = fmt(Q * Q, 2);
+  const r2 = fmt(R * R, 2);
+  const { dep, plus, minus } = form;
 
   return (
     <main className="app">
       <aside className="sidebar">
+        <div className="axis-sel" role="group" aria-label="Eixo do paraboloide">
+          {(["z", "y", "x"] as Axis[]).map((ax) => (
+            <button key={ax} className={axis === ax ? "on" : ""} onClick={() => setAxis(ax)}>
+              Eixo O{ax}
+            </button>
+          ))}
+        </div>
+
         <div className="vars">
           <label>a = <NumInput value={a} onChange={setA} /></label>
           <label>b = <NumInput value={b} onChange={setB} /></label>
@@ -105,22 +141,22 @@ export default function Home() {
         <div className="eqs">
           <h3>Paraboloide Hiperbólico</h3>
           <div className="eq">
-            <Frac n="z" d={cs} /> = <Frac n="y²" d={b2} /> − <Frac n="x²" d={a2} />
+            <Frac n={dep} d={ps} /> = <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} />
           </div>
 
-          <h3>plano x = {LX}</h3>
-          <div className="eq red">
-            <Frac n="z" d={cs} /> = <Frac n="y²" d={b2} />
+          <h3>plano {minus} = {LX}</h3>
+          <div className={`eq ${COLOR[minus].cls}`}>
+            <Frac n={dep} d={ps} /> = <Frac n={`${plus}²`} d={q2} />
           </div>
 
-          <h3>plano y = {LY}</h3>
-          <div className="eq green">
-            <Frac n="z" d={cs} /> = − <Frac n="x²" d={a2} />
+          <h3>plano {plus} = {LY}</h3>
+          <div className={`eq ${COLOR[plus].cls}`}>
+            <Frac n={dep} d={ps} /> = − <Frac n={`${minus}²`} d={r2} />
           </div>
 
-          <h3>plano z = {LZ}</h3>
-          <div className="eq blue">
-            <Frac n="y²" d={b2} /> − <Frac n="x²" d={a2} /> = {fmt(LZ / c, 2)}
+          <h3>plano {dep} = {LZ}</h3>
+          <div className={`eq ${COLOR[dep].cls}`}>
+            <Frac n={`${plus}²`} d={q2} /> − <Frac n={`${minus}²`} d={r2} /> = {fmt(LZ / P, 2)}
           </div>
         </div>
 
@@ -139,6 +175,8 @@ export default function Home() {
         zClip={VIEW}
         options={options}
         cuts={{ x: LX, y: LY, z: LZ, showPlanes: false }}
+        axis={axis}
+        cutColors={{ u: COLOR[minus].hex, v: COLOR[plus].hex, w: COLOR[dep].hex }}
       />
     </main>
   );
